@@ -161,35 +161,35 @@ class TestStuckStateMonitorRecover:
 
     @patch("bot.health.logging")
     def test_recover_when_corrective_action_raises(self, mock_logging):
-        """When corrective_action raises, recovery must log error, reset all counters, increment recovery_count, and not be stuck."""
-        config = HealthConfig(stale_frame_limit=2, capture_failure_limit=2, max_idle_seconds=1000)
-        monitor = StuckStateMonitor("test", config)
+        """A failed corrective action still resets counters and expired idle state."""
+        config = HealthConfig(stale_frame_limit=2, capture_failure_limit=2, max_idle_seconds=10)
 
-        # Drive monitor into stuck state
-        monitor.record_frame("stale text")
-        monitor.record_frame("stale text")
-        monitor.record_capture_failure()
-        monitor.record_capture_failure()
-        assert monitor.is_stuck() is True
-        assert monitor.stale_frame_count == 2
-        assert monitor.capture_failure_count == 2
-        assert monitor.recovery_count == 0
+        # Constructor: t=0; pre-recovery stuck check: t=20; recovery log: t=21;
+        # recovery refreshes _last_activity at t=22; post-recovery checks: t=22.5, 23.
+        with patch("bot.health.time.monotonic", side_effect=[0.0, 20.0, 21.0, 22.0, 22.5, 23.0]):
+            monitor = StuckStateMonitor("test", config)
 
-        # Corrective action that raises
-        def failing_action():
-            raise RuntimeError("camera recenter failed")
+            monitor.record_frame("stale text")
+            monitor.record_frame("stale text")
+            monitor.record_capture_failure()
+            monitor.record_capture_failure()
+            assert monitor.is_stuck() is True
+            assert monitor.stale_frame_count == 2
+            assert monitor.capture_failure_count == 2
+            assert monitor.recovery_count == 0
 
-        monitor.recover(corrective_action=failing_action)
+            def failing_action():
+                raise RuntimeError("camera recenter failed")
 
-        # Assert error was logged
-        assert mock_logging.error.called
-        error_call = mock_logging.error.call_args[0]
-        # call_args[0] is (format_string, name, exception)
-        assert "Corrective action failed" in error_call[0]
-        assert "camera recenter failed" in str(error_call[2])
+            monitor.recover(corrective_action=failing_action)
 
-        # Assert all counters reset
-        assert monitor.stale_frame_count == 0
-        assert monitor.capture_failure_count == 0
-        assert monitor.recovery_count == 1
-        assert monitor.is_stuck() is False
+            assert mock_logging.error.called
+            error_call = mock_logging.error.call_args[0]
+            assert "Corrective action failed" in error_call[0]
+            assert "camera recenter failed" in str(error_call[2])
+
+            assert monitor.stale_frame_count == 0
+            assert monitor.capture_failure_count == 0
+            assert monitor.recovery_count == 1
+            assert monitor.idle_seconds() < config.max_idle_seconds
+            assert monitor.is_stuck() is False
