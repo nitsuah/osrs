@@ -158,3 +158,38 @@ class TestStuckStateMonitorRecover:
         monitor = StuckStateMonitor("test")
         monitor.recover()
         assert mock_logging.warning.called
+
+    @patch("bot.health.logging")
+    def test_recover_when_corrective_action_raises(self, mock_logging):
+        """When corrective_action raises, recovery must log error, reset all counters, increment recovery_count, and not be stuck."""
+        config = HealthConfig(stale_frame_limit=2, capture_failure_limit=2, max_idle_seconds=1000)
+        monitor = StuckStateMonitor("test", config)
+
+        # Drive monitor into stuck state
+        monitor.record_frame("stale text")
+        monitor.record_frame("stale text")
+        monitor.record_capture_failure()
+        monitor.record_capture_failure()
+        assert monitor.is_stuck() is True
+        assert monitor.stale_frame_count == 2
+        assert monitor.capture_failure_count == 2
+        assert monitor.recovery_count == 0
+
+        # Corrective action that raises
+        def failing_action():
+            raise RuntimeError("camera recenter failed")
+
+        monitor.recover(corrective_action=failing_action)
+
+        # Assert error was logged
+        assert mock_logging.error.called
+        error_call = mock_logging.error.call_args[0]
+        # call_args[0] is (format_string, name, exception)
+        assert "Corrective action failed" in error_call[0]
+        assert "camera recenter failed" in str(error_call[2])
+
+        # Assert all counters reset
+        assert monitor.stale_frame_count == 0
+        assert monitor.capture_failure_count == 0
+        assert monitor.recovery_count == 1
+        assert monitor.is_stuck() is False
