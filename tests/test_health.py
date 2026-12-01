@@ -158,3 +158,38 @@ class TestStuckStateMonitorRecover:
         monitor = StuckStateMonitor("test")
         monitor.recover()
         assert mock_logging.warning.called
+
+    @patch("bot.health.logging")
+    def test_recover_when_corrective_action_raises(self, mock_logging):
+        """A failed corrective action still resets counters and expired idle state."""
+        config = HealthConfig(stale_frame_limit=2, capture_failure_limit=2, max_idle_seconds=10)
+
+        # Constructor: t=0; pre-recovery stuck check: t=20; recovery log: t=21;
+        # recovery refreshes _last_activity at t=22; post-recovery checks: t=22.5, 23.
+        with patch("bot.health.time.monotonic", side_effect=[0.0, 20.0, 21.0, 22.0, 22.5, 23.0]):
+            monitor = StuckStateMonitor("test", config)
+
+            monitor.record_frame("stale text")
+            monitor.record_frame("stale text")
+            monitor.record_capture_failure()
+            monitor.record_capture_failure()
+            assert monitor.is_stuck() is True
+            assert monitor.stale_frame_count == 2
+            assert monitor.capture_failure_count == 2
+            assert monitor.recovery_count == 0
+
+            def failing_action():
+                raise RuntimeError("camera recenter failed")
+
+            monitor.recover(corrective_action=failing_action)
+
+            assert mock_logging.error.called
+            error_call = mock_logging.error.call_args[0]
+            assert "Corrective action failed" in error_call[0]
+            assert "camera recenter failed" in str(error_call[2])
+
+            assert monitor.stale_frame_count == 0
+            assert monitor.capture_failure_count == 0
+            assert monitor.recovery_count == 1
+            assert monitor.idle_seconds() < config.max_idle_seconds
+            assert monitor.is_stuck() is False
