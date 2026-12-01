@@ -186,7 +186,7 @@ class TestStuckStateMonitorRecover:
             assert mock_logging.error.called
             error_call = mock_logging.error.call_args[0]
             assert "Corrective action failed" in error_call[0]
-            assert "camera recenter failed" in str(error_call[2])
+            assert "camera recenter failed" in str(error_call[1])
 
             assert monitor.stale_frame_count == 0
             assert monitor.capture_failure_count == 0
