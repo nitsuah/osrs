@@ -58,6 +58,30 @@ class TestStuckStateMonitorFrames:
         monitor.record_frame("same text")
         assert monitor.is_stuck() is True
 
+    def test_empty_frame_resets_both_counters_after_stale_and_capture_failure(self):
+        """Regression test: empty frame should reset stale-frame and capture-failure counters."""
+        config = HealthConfig(stale_frame_limit=5, capture_failure_limit=3, max_idle_seconds=1000)
+        monitor = StuckStateMonitor("test", config)
+
+        # Build up stale frame count with repeated identical non-empty frames
+        for _ in range(4):
+            monitor.record_frame("stale text")
+        assert monitor.stale_frame_count == 4
+        assert monitor.is_stuck() is False
+
+        # Add capture failures
+        monitor.record_capture_failure()
+        monitor.record_capture_failure()
+        assert monitor.capture_failure_count == 2
+        assert monitor.is_stuck() is False
+
+        # Record an empty frame - should reset BOTH counters
+        monitor.record_frame("")
+
+        assert monitor.stale_frame_count == 0, "stale_frame_count should reset on empty frame"
+        assert monitor.capture_failure_count == 0, "capture_failure_count should reset on empty frame"
+        assert monitor.is_stuck() is False, "monitor should not be stuck after empty frame resets counters"
+
     def test_recover_with_corrective_action(self):
         config = HealthConfig(stale_frame_limit=1, capture_failure_limit=1, max_idle_seconds=1000)
         monitor = StuckStateMonitor("test", config)
