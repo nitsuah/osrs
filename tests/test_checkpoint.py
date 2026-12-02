@@ -83,6 +83,26 @@ class TestCheckpointActionTracking:
         recorded = [action for _, action in logger._action_history]
         assert recorded == ["action-7", "action-8", "action-9"]
 
+    def test_action_history_size_zero_still_tracks_last_action(self):
+        logger = CheckpointLogger("test", CheckpointConfig(action_history_size=0))
+        logger.record_action("fish_from_spot")
+
+        snapshot = logger._state_snapshot(monitor=None)
+        assert snapshot["last_action"] == "fish_from_spot"
+        assert snapshot["seconds_since_last_action"] is not None
+
+        assert len(logger._action_history) == 0
+
+    @patch("bot.checkpoint.logging")
+    def test_summarize_failure_with_zero_history_logs_empty_actions(self, mock_logging):
+        logger = CheckpointLogger("test", CheckpointConfig(action_history_size=0))
+        logger.record_action("fish_from_spot")
+        logger.summarize_failure(ValueError("boom"))
+
+        args = mock_logging.error.call_args[0]
+        history_arg = args[-1]
+        assert history_arg == []
+
 
 class TestCheckpointSnapshotWithMonitor:
     """Test that the snapshot pulls in `StuckStateMonitor` counters."""
