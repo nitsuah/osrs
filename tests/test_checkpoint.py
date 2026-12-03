@@ -52,6 +52,17 @@ class TestCheckpointTiming:
             logger = CheckpointLogger("test", CheckpointConfig(interval_seconds=60))
             assert logger.checkpoint(force=True) is True
 
+    def test_force_resets_interval_baseline(self):
+        clock = FakeClock()
+        with patch("bot.checkpoint.time.monotonic", new=clock):
+            logger = CheckpointLogger("test", CheckpointConfig(interval_seconds=60))
+            clock.advance(30)
+            assert logger.checkpoint(force=True) is True
+            clock.advance(59)
+            assert logger.checkpoint() is False
+            clock.advance(1)
+            assert logger.checkpoint() is True
+
     @patch("bot.checkpoint.logging")
     def test_checkpoint_logs_at_info_level(self, mock_logging):
         logger = CheckpointLogger("test")
