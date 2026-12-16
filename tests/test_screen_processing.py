@@ -1,8 +1,9 @@
 """Tests for OCR chat-region capture and its failure handling."""
+import cv2
 import numpy as np
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
-from bot.skills.screen_processing import capture_and_process_chat, save_screenshot
+from bot.skills.screen_processing import capture_screen, capture_and_process_chat, save_screenshot
 
 
 # A tiny fake "screen" big enough to slice a chat region out of.
@@ -96,4 +97,34 @@ class TestSaveScreenshot:
     def test_permission_error_logs_the_failure(self, mock_logging, mock_makedirs):
         save_screenshot(FAKE_SCREEN)
 
+        assert mock_logging.error.called
+
+
+class TestCaptureScreen:
+    """Test the capture_screen function."""
+
+    @patch("bot.skills.screen_processing.ImageGrab.grab")
+    @patch("bot.skills.screen_processing.cv2.cvtColor")
+    def test_capture_screen_success_returns_rgb_array(self, mock_cvtColor, mock_grab):
+        # Small, nonuniform "screen" so the pixels passed to cvtColor are checkable.
+        grabbed_pixels = np.arange(2 * 3 * 3, dtype=np.uint8).reshape((2, 3, 3))
+        mock_grab.return_value = grabbed_pixels
+        fake_np_array = np.zeros((2, 3, 3), dtype=np.uint8)
+        mock_cvtColor.return_value = fake_np_array
+
+        result = capture_screen()
+
+        mock_grab.assert_called_once()
+        mock_cvtColor.assert_called_once()
+        image_arg, code_arg = mock_cvtColor.call_args.args
+        np.testing.assert_array_equal(image_arg, grabbed_pixels)
+        assert code_arg == cv2.COLOR_BGR2RGB
+        assert result is fake_np_array
+
+    @patch("bot.skills.screen_processing.ImageGrab.grab", side_effect=Exception("grab failed"))
+    @patch("bot.skills.screen_processing.logging")
+    def test_capture_screen_failure_returns_none_and_logs(self, mock_logging, mock_grab):
+        result = capture_screen()
+
+        assert result is None
         assert mock_logging.error.called

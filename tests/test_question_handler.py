@@ -5,6 +5,7 @@ from bot.skills.question_handler import (
     DEFAULT_RESPONSE,
     clean_question,
     correct_text,
+    load_question_responses,
     lookup_response,
     normalize_for_match,
     squash_for_match,
@@ -148,10 +149,14 @@ class TestLookupResponse:
         assert response == DEFAULT_RESPONSE
 
     def test_null_questions_value_does_not_raise(self):
-        # A hand-edited questions.json can legitimately have {"questions": null}.
+        # A hand-edited questions.json can legitimately have
+        # {"questions": null}.
         with self._no_op_correct():
-            response = lookup_response("what colour is the sky?", {"questions": None})
-        assert response == DEFAULT_RESPONSE
+            resp = lookup_response(
+                "what colour is the sky?",
+                {"questions": None},
+            )
+        assert resp == DEFAULT_RESPONSE
 
     def test_non_list_questions_value_does_not_raise(self):
         with self._no_op_correct():
@@ -159,7 +164,16 @@ class TestLookupResponse:
         assert response == DEFAULT_RESPONSE
 
     def test_non_dict_entry_is_skipped_without_raising(self):
-        malformed = {"questions": ["not a dict", {"question": "who made runescape?", "answer": "Jagex", "keyword": "Runescape"}]}
+        malformed = {
+            "questions": [
+                "not a dict",
+                {
+                    "question": "who made runescape?",
+                    "answer": "Jagex",
+                    "keyword": "Runescape",
+                },
+            ]
+        }
         with self._no_op_correct():
             response = lookup_response("who made runescape?", malformed)
         assert response == "Jagex"
@@ -202,4 +216,74 @@ class TestLookupResponse:
         }
         with self._no_op_correct():
             response = lookup_response("who made runescape?", malformed)
+        assert response == "Jagex"
+
+
+class TestLoadQuestionResponses:
+    """Test the JSON loading function with various file states."""
+
+    def test_missing_file_returns_empty_dict(self, tmp_path):
+        missing = tmp_path / "does_not_exist.json"
+        with patch("bot.skills.question_handler.questions_file_path", str(missing)):
+            assert load_question_responses() == {}
+
+    def test_invalid_json_returns_empty_dict(self, tmp_path):
+        bad = tmp_path / "bad.json"
+        bad.write_text("not valid json {")
+        with patch("bot.skills.question_handler.questions_file_path", str(bad)):
+            assert load_question_responses() == {}
+
+
+class TestLookupResponseSquashedBranches:
+    """Test the squashed-keyword branches (lines 130, 135) that require whitespace-free matching."""
+
+    def _no_op_correct(self):
+        return patch("bot.skills.question_handler.correct_text", side_effect=lambda t: t)
+
+    def test_squashed_keyword_matches_squashed_cleaned(self):
+        # keyword has internal whitespace that only matches when both are squashed
+        # e.g., keyword "runescape" vs OCR "Runes\ncape" -> squashed both = "runescape"
+        responses = {
+            "questions": [
+                {"question": "Who made Runescape?", "answer": "Jagex", "keyword": "runescape"}
+            ]
+        }
+        with self._no_op_correct():
+            # OCR inserts a line break inside the word "Runescape"
+            response = lookup_response("Who made Runes\ncape?", responses)
+        assert response == "Jagex"
+
+    def test_squashed_keyword_matches_squashed_corrected(self):
+        # keyword "runes cape" (with internal space) only matches when both are squashed
+        # cleaned: "who made runes cape" -> squashed_cleaned: "whomaderunescape"
+        # corrected: "who made runescape" -> squashed_corrected: "whomaderunescape"
+        # keyword "runes cape" -> squashed_keyword: "runescape"
+        # "runescape" NOT in "whomaderunescape" but "runescape" in "whomaderunescape"...
+        # Need keyword that only matches squashed: "runes cape" with space in keyword
+        responses = {
+            "questions": [
+                {"question": "Who made Runescape?", "answer": "Jagex", "keyword": "runes cape"}
+            ]
+        }
+        # OCR reads "Runesxape" (typo), TextBlob corrects to "Runescape"
+        with patch("bot.skills.question_handler.correct_text",
+                   side_effect=lambda t: "Who made Runescape?" if "Runesxape" in t else t):
+            response = lookup_response("Who made Runesxape?", responses)
+        assert response == "Jagex"
+
+    def test_normalized_keyword_matches_normalized_corrected(self):
+        # keyword matches normalized_corrected but not squashed (line 129)
+        # keyword "runes cape" normalized -> "runes cape"
+        # corrected text "who made runescape" normalized -> "who made runescape"
+        # "runes cape" not in "who made runescape" (space vs no space)
+        # BUT if corrected was "who made runes cape" it would match
+        responses = {
+            "questions": [
+                {"question": "Who made Runes cape?", "answer": "Jagex", "keyword": "runes cape"}
+            ]
+        }
+        # OCR reads "Runesxape" (typo), TextBlob corrects to "Runes cape"
+        with patch("bot.skills.question_handler.correct_text",
+                   side_effect=lambda t: "Who made Runes cape?" if "Runesxape" in t else t):
+            response = lookup_response("Who made Runesxape?", responses)
         assert response == "Jagex"
