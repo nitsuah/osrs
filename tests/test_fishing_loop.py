@@ -149,3 +149,11 @@ def test_handle_user_input_does_nothing_without_f1(fishing):
     assert fishing.PAUSE_FISHING is False
     beep.assert_not_called()
     fishing.sleep_mock.assert_not_called()
+
+
+def test_recenter_camera_zooms_in_five_steps(fishing):
+    with patch.object(fishing, "check_and_zoom_in") as mock_zoom, \
+            patch.object(fishing.time, "sleep") as mock_sleep:
+        fishing._recenter_camera()
+        mock_zoom.assert_called_once_with(5)
+        mock_sleep.assert_called_once_with(0.2)
