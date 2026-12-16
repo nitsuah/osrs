@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CI: pull requests now run the shared risk guard check (`.github/workflows/risk-guard.yml`) (#80).
 - Tests for the `bot.skills.fishing` loop and pause key handler (`tests/test_fishing_loop.py`).
+- Tests for the `bot.skills.thieving` loop (`tests/test_thieving_loop.py`) (#95).
 - `promo/spots.json`, the showcase standard ledger: every shipped feature from `docs/FEATURES.md` is listed, marked `visual: none` because the bot has no frontend.
 - Tests for `bot.config`: validates shipped config sections, coordinate parsing, `load_config` missing-file behavior, and tmp-path relative loading (`tests/test_config.py`).
 - Tests for `bot.core`: dedupes `load_config` import, verifies `__main__` flow calls `click_compass`, `check_and_zoom_in`, `Theft`, and swallows `RuntimeError` from `Theft` (`tests/test_core.py`) (#96).
