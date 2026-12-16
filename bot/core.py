@@ -1,18 +1,10 @@
-import configparser
 import os
 import logging
 
 from bot.camera import check_and_zoom_in
 from bot.compass import click_compass
+from bot.config import load_config
 from bot.skills.thieving import Theft
-
-
-def load_config(filename: str) -> configparser.ConfigParser:
-    """Load configuration from a file relative to this module."""
-    config = configparser.ConfigParser()
-    config_path = os.path.join(os.path.dirname(__file__), filename)
-    config.read(config_path)
-    return config
 
 
 if __name__ == "__main__":
