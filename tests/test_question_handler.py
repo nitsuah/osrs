@@ -254,14 +254,36 @@ class TestLookupResponseSquashedBranches:
         assert response == "Jagex"
 
     def test_squashed_keyword_matches_squashed_corrected(self):
-        # keyword matches the squashed *corrected* text
+        # keyword "runes cape" (with internal space) only matches when both are squashed
+        # cleaned: "who made runes cape" -> squashed_cleaned: "whomaderunescape"
+        # corrected: "who made runescape" -> squashed_corrected: "whomaderunescape"
+        # keyword "runes cape" -> squashed_keyword: "runescape"
+        # "runescape" NOT in "whomaderunescape" but "runescape" in "whomaderunescape"...
+        # Need keyword that only matches squashed: "runes cape" with space in keyword
         responses = {
             "questions": [
-                {"question": "Who made Runescape?", "answer": "Jagex", "keyword": "runescape"}
+                {"question": "Who made Runescape?", "answer": "Jagex", "keyword": "runes cape"}
             ]
         }
-        with self._no_op_correct():
-            # cleaned has "runes cape" (normalized), corrected has "runescape" (squashed)
-            # The corrected text is "Runescape" (no space), so squashed_corrected matches
-            response = lookup_response("Who made Runes cape?", responses)
+        # OCR reads "Runesxape" (typo), TextBlob corrects to "Runescape"
+        with patch("bot.skills.question_handler.correct_text",
+                   side_effect=lambda t: "Who made Runescape?" if "Runesxape" in t else t):
+            response = lookup_response("Who made Runesxape?", responses)
+        assert response == "Jagex"
+
+    def test_normalized_keyword_matches_normalized_corrected(self):
+        # keyword matches normalized_corrected but not squashed (line 129)
+        # keyword "runes cape" normalized -> "runes cape"
+        # corrected text "who made runescape" normalized -> "who made runescape"
+        # "runes cape" not in "who made runescape" (space vs no space)
+        # BUT if corrected was "who made runes cape" it would match
+        responses = {
+            "questions": [
+                {"question": "Who made Runes cape?", "answer": "Jagex", "keyword": "runes cape"}
+            ]
+        }
+        # OCR reads "Runesxape" (typo), TextBlob corrects to "Runes cape"
+        with patch("bot.skills.question_handler.correct_text",
+                   side_effect=lambda t: "Who made Runes cape?" if "Runesxape" in t else t):
+            response = lookup_response("Who made Runesxape?", responses)
         assert response == "Jagex"
