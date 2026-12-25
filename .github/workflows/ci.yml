@@ -29,7 +29,10 @@ jobs:
     - name: Security audit with pip-audit
       run: |
         pip install pip-audit
-        pip-audit -r requirements.txt
+        # CVE-2026-137940 is only in Pillow's ImageMath, which this repo never uses. No fixed release exists yet, so skip
+        # that one entry and fail if ImageMath ever appears. Drop both lines once Pillow ships a fix.
+        if git grep -n ImageMath -- '*.py'; then echo "::error::ImageMath is in use: remove the pip-audit exception"; exit 1; fi
+        pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
     - name: Lint with flake8
       run: |
