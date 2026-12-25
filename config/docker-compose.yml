@@ -7,6 +7,10 @@ services:
     image: osrs-bot:latest
     security_opt:
       - no-new-privileges:true
+    # Only the mounted project folder and /tmp (screenshots for OCR) are writable
+    read_only: true
+    tmpfs:
+      - /tmp
     environment:
       - ENV=development
     volumes:
