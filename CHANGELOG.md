@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - CI: add PR and weekly full-history Semgrep/Gitleaks scans through the pinned shared security workflow.
+- CI: pin GitHub Actions to commit SHAs, add a 7-day Dependabot cooldown, and set `no-new-privileges` on the bot service (SAST findings).
 
 - CI: enforce the risk guard from the trusted base-branch workflow after bootstrap.
 
