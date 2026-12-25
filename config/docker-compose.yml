@@ -5,6 +5,8 @@ services:
       context: ..
       dockerfile: Dockerfile
     image: osrs-bot:latest
+    security_opt:
+      - no-new-privileges:true
     environment:
       - ENV=development
     volumes:
