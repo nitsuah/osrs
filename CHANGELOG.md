@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Docker: the bot service runs with a read-only filesystem; only the project folder and `/tmp` are writable.
+
 - CI: the dependency audit skips one Pillow advisory that only affects `ImageMath`, which this repo doesn't use and which has no fixed release yet. CI fails if `ImageMath` is ever used.
 - CI: add PR and weekly full-history Semgrep/Gitleaks scans through the pinned shared security workflow.
 - CI: pin GitHub Actions to commit SHAs, add a 7-day Dependabot cooldown, and set `no-new-privileges` on the bot service (SAST findings).
