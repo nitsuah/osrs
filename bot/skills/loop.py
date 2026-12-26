@@ -66,9 +66,12 @@ class SkillLoop(ABC):
         self.checkpoint_logger.checkpoint(self.health_monitor)
         if self.paused:
             time.sleep(1)
+            self.health_monitor.record_activity()  # paused time is not idle time
             self.handle_user_input()
             return
         self.handle_user_input()
+        if self.paused:
+            return
 
         if self.health_monitor.is_stuck():
             self.health_monitor.recover(corrective_action=self.corrective_action)
@@ -88,7 +91,7 @@ class SkillLoop(ABC):
         if "teleported" in chat_text.lower():
             self.answer_question(chat_text, chat_image)
             self.checkpoint_logger.record_action("respond_to_question")
-            self.health_monitor.record_activity(verified=True)
+            self.health_monitor.record_activity(verified=False)
             time.sleep(random.uniform(0.5, 0.8))
             return
 

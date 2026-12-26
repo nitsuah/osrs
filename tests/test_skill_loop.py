@@ -52,9 +52,17 @@ def test_paused_loop_does_nothing_until_f1(loop):
     loop.paused = True
     loop._main_iteration()
     assert loop.calls == []
+    loop.health_monitor.record_activity.assert_called_once_with()
     loop.keys.is_pressed.return_value = True
     loop._main_iteration()
     assert loop.paused is False
+
+
+def test_pausing_stops_the_same_iteration(loop):
+    loop.keys.is_pressed.return_value = True
+    loop._main_iteration()
+    assert loop.paused is True
+    assert loop.calls == []
 
 
 def test_stuck_loop_recovers_instead_of_acting(loop):
@@ -77,6 +85,8 @@ def test_question_prompt_is_answered_before_acting(loop):
     with patch.dict(sys.modules, {"bot.skills.thieving": thieving}):
         loop._main_iteration()
     thieving.respond_to_question.assert_called_once_with("what is 2+2?", "image")
+    # An answer is only an attempt: the same prompt again must still count as stale.
+    loop.health_monitor.record_activity.assert_called_once_with(verified=False)
     assert loop.calls == []
 
 
